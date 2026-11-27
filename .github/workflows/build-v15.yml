@@ -1,0 +1,63 @@
+name: Build AirportItlwm Tahoe (V15 hidden-SSID fix)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-v15-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Tahoe Release (V15)
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MacKernelSDK
+        uses: actions/checkout@v4
+        with:
+          repository: acidanthera/MacKernelSDK
+          ref: 3f750085caa17ec3a7880f11c11bf4f48cd6a164
+          path: MacKernelSDK
+
+      - name: Apply V15 hidden-SSID patch
+        run: |
+          set -euo pipefail
+          python3 apply_v15.py .
+          test "$(grep -c 'V15 hidden-SSID fix' itlwm/hal_iwx/ItlIwx.cpp)" -eq 3
+
+      - name: Build AirportItlwm for Tahoe
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          xcodebuild -project itlwm.xcodeproj -scheme "AirportItlwm-Tahoe" \
+            -configuration Release -jobs 3 ARCHS=x86_64 \
+            SYMROOT="$PWD/build/products" OBJROOT="$PWD/build/obj" \
+            CODE_SIGNING_ALLOWED=NO GIT_COMMIT="_v15" \
+            build > "logs/build.log" 2>&1 || { tail -150 "logs/build.log"; exit 1; }
+
+      - name: Package kext
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          products="$PWD/build/products/Release"
+          ditto -c -k --keepParent \
+            "$products/Tahoe/AirportItlwm.kext" \
+            "artifacts/AirportItlwm-Tahoe-V15.zip"
+          ls -lh artifacts/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AirportItlwm-Tahoe-V15
+          path: artifacts/AirportItlwm-Tahoe-V15.zip
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: logs
