@@ -8061,6 +8061,18 @@ iwx_umac_scan(struct iwx_softc *sc, int bgscan)
         scanSSIDLength = ic->ic_wcl_scan_ssid_length;
         scanSSID = ic->ic_wcl_scan_ssid;
     }
+    /* V15 hidden-SSID fix: an in-flight WCL join to a hidden network must
+     * still issue a directed probe with the desired SSID.  macOS may issue
+     * the scan with wcl_scan_requested and an empty ssid while joining; in
+     * that case fall back to ic_des_essid (set by joinNetwork) and force an
+     * active directed scan.  Restricted / DFS / passive channels are left
+     * untouched, and background scans are never upgraded. */
+    if (!bgscan && ic->ic_wcl_join_requested && ic->ic_des_esslen != 0 &&
+        (scanSSIDLength == 0 || !scanActive)) {
+        scanSSIDLength = ic->ic_des_esslen;
+        scanSSID = ic->ic_des_essid;
+        scanActive = true;
+    }
 #endif
     struct iwx_host_cmd hcmd = {
         .id = iwx_cmd_id(IWX_SCAN_REQ_UMAC, IWX_LONG_GROUP, 0),
@@ -8269,6 +8281,18 @@ iwx_umac_scan_v12(struct iwx_softc *sc, int bgscan)
         scanSSIDLength = ic->ic_wcl_scan_ssid_length;
         scanSSID = ic->ic_wcl_scan_ssid;
     }
+    /* V15 hidden-SSID fix: an in-flight WCL join to a hidden network must
+     * still issue a directed probe with the desired SSID.  macOS may issue
+     * the scan with wcl_scan_requested and an empty ssid while joining; in
+     * that case fall back to ic_des_essid (set by joinNetwork) and force an
+     * active directed scan.  Restricted / DFS / passive channels are left
+     * untouched, and background scans are never upgraded. */
+    if (!bgscan && ic->ic_wcl_join_requested && ic->ic_des_esslen != 0 &&
+        (scanSSIDLength == 0 || !scanActive)) {
+        scanSSIDLength = ic->ic_des_esslen;
+        scanSSID = ic->ic_des_essid;
+        scanActive = true;
+    }
 #endif
     int err = 0, async = bgscan;
     struct iwx_scan_req_umac_v12 *req;
@@ -8395,6 +8419,18 @@ iwx_umac_scan_v14(struct iwx_softc *sc, int bgscan)
     if (ic->ic_wcl_scan_requested) {
         scanSSIDLength = ic->ic_wcl_scan_ssid_length;
         scanSSID = ic->ic_wcl_scan_ssid;
+    }
+    /* V15 hidden-SSID fix: an in-flight WCL join to a hidden network must
+     * still issue a directed probe with the desired SSID.  macOS may issue
+     * the scan with wcl_scan_requested and an empty ssid while joining; in
+     * that case fall back to ic_des_essid (set by joinNetwork) and force an
+     * active directed scan.  Restricted / DFS / passive channels are left
+     * untouched, and background scans are never upgraded. */
+    if (!bgscan && ic->ic_wcl_join_requested && ic->ic_des_esslen != 0 &&
+        (scanSSIDLength == 0 || !scanActive)) {
+        scanSSIDLength = ic->ic_des_esslen;
+        scanSSID = ic->ic_des_essid;
+        scanActive = true;
     }
 #endif
     int err = 0, async = bgscan;
